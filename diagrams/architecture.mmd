@@ -1,0 +1,61 @@
+flowchart LR
+    subgraph Clients["Browser clients"]
+        Op["Operator dashboard<br/>mic capture + AudioWorklet"]
+        Disp["Public display<br/>/live/:slug"]
+        Admin["Admin panel<br/>React SPA"]
+    end
+
+    subgraph Server["Node.js service — Express + Socket.IO"]
+        HTTP["HTTP routes<br/>auth · admin · videos"]
+        GW["Socket.IO gateway<br/>rooms + stream lifecycle"]
+        SP["SermonProcessor<br/>stateful per-stream pipeline"]
+        CB["ContextBuffer +<br/>CommitSegmenter"]
+        TR["Translation layer<br/>Claude + layered fallback"]
+        CIT["Citation detection<br/>lexical gate · fuzzy · verify"]
+        VID["Video worker<br/>async job queue"]
+        ARO["AudioReorder<br/>sequence + gap recovery"]
+    end
+
+    subgraph AI["External AI services"]
+        DG["Deepgram<br/>nova-3 speech-to-text"]
+        CL["Anthropic Claude<br/>haiku-5-5 translate/verify"]
+    end
+
+    subgraph Data["Data & APIs"]
+        PG["PostgreSQL (Neon)<br/>users · orgs · jobs · history"]
+        Redis["Redis (optional)<br/>Socket.IO adapter + index cache"]
+        QUR["Al Quran Cloud API"]
+        HAD["Hadith API (jsDelivr)"]
+        R2["Cloudflare R2<br/>video object storage"]
+    end
+
+    Op -- "Socket.IO (PCM audio)" --> GW
+    Disp -- "Socket.IO (join room)" --> GW
+    Admin -- "HTTP /api" --> HTTP
+
+    GW --> ARO
+    ARO -- "WebSocket streaming" --> DG
+    DG -- "interim / final transcripts" --> GW
+    GW --> SP
+
+    SP --> CB
+    SP --> TR
+    SP --> CIT
+    TR --> CL
+    CIT --> CL
+    CIT --> QUR
+    CIT --> HAD
+
+    SP -- "translation events" --> GW
+    GW -- "translation events" --> Disp
+
+    HTTP --> PG
+    GW --> PG
+    VID --> PG
+    VID --> DG
+    VID --> TR
+    VID --> R2
+    SP --> PG
+
+    GW -.-> Redis
+    CIT -.-> Redis
